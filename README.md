@@ -379,6 +379,32 @@ pip install -r requirements.txt --upgrade
 
 ---
 
+## 🍎 Mode iOS (Safari + Userscripts)
+
+Versi ringan untuk iPhone/iPad. Semua fitur desktop dibuang (GUI, Selenium, multi-akun, scheduler, Discord/Telegram, analytics, PGN, tray, humanizer, tablebase, book, pre-move, auto-resign, auto-next). Tersisa: **Stockfish WASM + panah langkah + auto-move opsional**.
+
+> Aplikasi native Chess.com di iOS tidak bisa disuntik userscript (React Native, bukan WebView). Pakai **Safari** ke `chess.com/play/online`.
+
+### Instalasi
+1. App Store: pasang **Userscripts** (quoid/userscripts)
+2. Settings → Safari → Extensions → **Userscripts** → aktifkan, izinkan semua situs
+3. Buka Userscripts → `+` → tempel isi `chessbot_ios.user.js` → Save
+4. Buka `https://www.chess.com/play/online` di Safari
+
+### Panel kontrol (kanan bawah)
+| Field | Fungsi |
+|---|---|
+| Arrow | gambar panah langkah terbaik di papan |
+| Auto | main otomatis setelah delay |
+| Delay | jeda sebelum auto-move (detik) |
+| Depth | kedalaman Stockfish (default 14) |
+| Skill | 0–20 (default 20) |
+
+Engine: Stockfish 10 WASM dari jsDelivr, jalan di Web Worker halaman. Tidak butuh server.
+
+
+---
+
 ## 📊 Perbandingan Mode
 
 | Mode | Auto Gerak | Visual Panah | Cocok Untuk |
