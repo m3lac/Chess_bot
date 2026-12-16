@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChessBot iOS — minimal
 // @namespace    https://github.com/m3lac/Chess_bot
-// @version      1.0.0
+// @version      1.1.0
 // @description  Stockfish arrow + auto-move for chess.com. Runs in iOS Safari via Userscripts app.
 // @match        https://www.chess.com/*
 // @match        https://chess.com/*
@@ -17,7 +17,7 @@
   const KEY = 'ratchess_cfg';
 
   const cfg = Object.assign(
-    { arrow: true, auto: false, delay: 1.0, depth: 14, skill: 20 },
+    { arrow: true, auto: false, delay: 1.0, depth: 14, skill: 20, min: false },
     JSON.parse(localStorage.getItem(KEY) || '{}')
   );
   const save = () => localStorage.setItem(KEY, JSON.stringify(cfg));
@@ -189,16 +189,27 @@
     'font:12px/1.3 -apple-system,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #3f3f46;' +
     'display:flex;flex-direction:column;gap:6px;min-width:150px;box-shadow:0 4px 16px #000a;';
   ui.innerHTML =
-    '<div style="display:flex;justify-content:space-between;align-items:center;font-weight:600;color:#34d399">♟ ratchess</div>' +
-    '<label style="display:flex;justify-content:space-between;gap:8px">Arrow <input id="rc-arrow" type="checkbox"></label>' +
-    '<label style="display:flex;justify-content:space-between;gap:8px">Auto <input id="rc-auto" type="checkbox"></label>' +
-    '<label style="display:flex;justify-content:space-between;gap:8px">Delay <input id="rc-delay" type="number" step="0.2" min="0" max="10" style="width:52px"></label>' +
-    '<label style="display:flex;justify-content:space-between;gap:8px">Depth <input id="rc-depth" type="number" step="1" min="1" max="30" style="width:52px"></label>' +
-    '<label style="display:flex;justify-content:space-between;gap:8px">Skill <input id="rc-skill" type="number" step="1" min="0" max="20" style="width:52px"></label>' +
-    '<div id="rc-status" style="color:#a1a1aa">idle</div>';
+    '<div id="rc-head" style="display:flex;justify-content:space-between;align-items:center;font-weight:600;color:#34d399;gap:8px">' +
+      '<span>♟ ratchess</span>' +
+      '<button id="rc-min" style="all:unset;cursor:pointer;padding:0 4px;color:#a1a1aa;font-size:14px">–</button>' +
+    '</div>' +
+    '<div id="rc-body" style="display:flex;flex-direction:column;gap:6px">' +
+      '<label style="display:flex;justify-content:space-between;gap:8px">Arrow <input id="rc-arrow" type="checkbox"></label>' +
+      '<label style="display:flex;justify-content:space-between;gap:8px">Auto <input id="rc-auto" type="checkbox"></label>' +
+      '<label style="display:flex;justify-content:space-between;gap:8px">Delay <input id="rc-delay" type="number" step="0.2" min="0" max="10" style="width:52px"></label>' +
+      '<label style="display:flex;justify-content:space-between;gap:8px">Depth <input id="rc-depth" type="number" step="1" min="1" max="30" style="width:52px"></label>' +
+      '<label style="display:flex;justify-content:space-between;gap:8px">Skill <input id="rc-skill" type="number" step="1" min="0" max="20" style="width:52px"></label>' +
+      '<div id="rc-status" style="color:#a1a1aa">idle</div>' +
+    '</div>';
 
   const $ = (id) => ui.querySelector('#' + id);
   const status = (t) => { $('rc-status').textContent = t; };
+
+  function setMin(on) {
+    cfg.min = on; save();
+    $('rc-body').style.display = on ? 'none' : 'flex';
+    $('rc-min').textContent = on ? '+' : '–';
+  }
 
   function bind() {
     $('rc-arrow').checked = cfg.arrow;
@@ -206,6 +217,8 @@
     $('rc-delay').value = cfg.delay;
     $('rc-depth').value = cfg.depth;
     $('rc-skill').value = cfg.skill;
+    $('rc-min').onclick = () => setMin(!cfg.min);
+    setMin(!!cfg.min);
     $('rc-arrow').onchange = (e) => { cfg.arrow = e.target.checked; save(); if (!cfg.arrow) clearArrow(); };
     $('rc-auto').onchange = (e) => { cfg.auto = e.target.checked; save(); lastFen = ''; };
     $('rc-delay').onchange = (e) => { cfg.delay = Math.max(0, +e.target.value || 0); save(); };
