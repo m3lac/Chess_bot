@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChessBot iOS — minimal
 // @namespace    https://github.com/m3lac/Chess_bot
-// @version      1.1.0
+// @version      1.2.0
 // @description  Stockfish arrow + auto-move for chess.com. Runs in iOS Safari via Userscripts app.
 // @match        https://www.chess.com/*
 // @match        https://chess.com/*
@@ -40,7 +40,7 @@
   };
 
   // ── engine ────────────────────────────────────────────────────────────────
-  let worker = null, engineReady = null, pending = null, pendingTimer = null;
+  let worker = null, engineReady = null, pending = null, pendingTimer = null, curScore = null;
 
   async function initEngine() {
     if (engineReady) return engineReady;
@@ -51,11 +51,15 @@
       worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
       worker.onmessage = (e) => {
         const s = String(e.data || '');
+        if (s.startsWith('info') && s.includes('score')) {
+          const m = /score (cp|mate) (-?\d+)/.exec(s);
+          if (m) curScore = { type: m[1], v: +m[2] };
+        }
         if (s.startsWith('bestmove') && pending) {
           clearTimeout(pendingTimer);
           const p = pending; pending = null;
           const m = s.split(' ')[1];
-          p.resolve(m && m !== '(none)' ? m : null);
+          p.resolve({ uci: m && m !== '(none)' ? m : null, score: curScore });
         }
       };
       worker.onerror = (e) => { console.warn('[ratchess] worker', e.message); };
@@ -66,8 +70,9 @@
 
   async function bestMove(f, depth) {
     await initEngine();
+    curScore = null;
     return new Promise((resolve) => {
-      if (pending) pending.resolve(null);
+      if (pending) pending.resolve({ uci: null, score: null });
       pending = { resolve };
       worker.postMessage(`setoption name Skill Level value ${cfg.skill | 0}`);
       worker.postMessage(`position fen ${f}`);
@@ -75,13 +80,20 @@
       pendingTimer = setTimeout(() => {
         if (!pending) return;
         worker.postMessage('stop');
-        setTimeout(() => { if (pending) { pending.resolve(null); pending = null; } }, 400);
+        setTimeout(() => { if (pending) { pending.resolve({ uci: null, score: curScore }); pending = null; } }, 400);
       }, 8000);
     });
   }
 
+  // win probability for side to move, from engine score
+  function winChance(score) {
+    if (!score) return null;
+    if (score.type === 'mate') return score.v > 0 ? 100 : 0;
+    return Math.round(100 / (1 + Math.exp(-0.00368208 * score.v)));
+  }
+
   // ── arrow overlay ─────────────────────────────────────────────────────────
-  function drawArrow(uci) {
+  function drawArrow(uci, label) {
     const b = boardEl();
     if (!b) return;
     if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
@@ -95,7 +107,9 @@
       svg.innerHTML =
         '<defs><marker id="ratchess-head" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto">' +
         '<polygon points="0,0 3,1.5 0,3" fill="#00e676"/></marker></defs>' +
-        '<line stroke="#00e676" stroke-width="0.16" stroke-linecap="round" marker-end="url(#ratchess-head)"/>';
+        '<line stroke="#00e676" stroke-width="0.16" stroke-linecap="round" marker-end="url(#ratchess-head)"/>' +
+        '<text font-family="-apple-system,sans-serif" font-weight="700" font-size="0.42" fill="#fbbf24" ' +
+        'text-anchor="middle" dominant-baseline="middle" style="paint-order:stroke;stroke:#000;stroke-width:0.08"/>';
       b.appendChild(svg);
     }
     const flipped = mySide() === 'b';
@@ -108,6 +122,10 @@
     const line = svg.querySelector('line');
     line.setAttribute('x1', x1); line.setAttribute('y1', y1);
     line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    const text = svg.querySelector('text');
+    text.setAttribute('x', (x1 + x2) / 2);
+    text.setAttribute('y', (y1 + y2) / 2 - 0.5);
+    text.textContent = label || '';
   }
 
   function clearArrow() {
@@ -164,9 +182,12 @@
     busy = true;
     try {
       status('thinking…');
-      const uci = await bestMove(f, cfg.depth);
+      const res = await bestMove(f, cfg.depth);
+      const uci = res?.uci;
       if (!uci || fen() !== f) return;
-      if (cfg.arrow) drawArrow(uci);
+      const pct = winChance(res.score);
+      if (cfg.arrow) drawArrow(uci, pct == null ? '' : pct + '%');
+      chance(pct == null ? '—' : pct + '%');
       status(cfg.auto ? `auto ${uci}` : `arrow ${uci}`);
       if (cfg.auto) {
         await new Promise((r) => setTimeout(r, cfg.delay * 1000));
@@ -191,6 +212,7 @@
   ui.innerHTML =
     '<div id="rc-head" style="display:flex;justify-content:space-between;align-items:center;font-weight:600;color:#34d399;gap:8px">' +
       '<span>♟ ratchess</span>' +
+      '<span id="rc-chance" style="color:#fbbf24;font-weight:700">—</span>' +
       '<button id="rc-min" style="all:unset;cursor:pointer;padding:0 4px;color:#a1a1aa;font-size:14px">–</button>' +
     '</div>' +
     '<div id="rc-body" style="display:flex;flex-direction:column;gap:6px">' +
@@ -204,6 +226,7 @@
 
   const $ = (id) => ui.querySelector('#' + id);
   const status = (t) => { $('rc-status').textContent = t; };
+  const chance = (t) => { $('rc-chance').textContent = t; };
 
   function setMin(on) {
     cfg.min = on; save();
