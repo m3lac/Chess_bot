@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ChessBot iOS — minimal
 // @namespace    https://github.com/m3lac/Chess_bot
-// @version      1.2.0
+// @version      1.3.0
 // @description  Stockfish arrow + auto-move for chess.com. Runs in iOS Safari via Userscripts app.
 // @match        https://www.chess.com/*
 // @match        https://chess.com/*
@@ -105,11 +105,11 @@
       svg.setAttribute('preserveAspectRatio', 'none');
       svg.style.cssText = 'position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:99;';
       svg.innerHTML =
-        '<defs><marker id="ratchess-head" markerWidth="3" markerHeight="3" refX="1.6" refY="1.5" orient="auto">' +
-        '<polygon points="0,0 3,1.5 0,3" fill="#00e676"/></marker></defs>' +
-        '<line stroke="#00e676" stroke-width="0.16" stroke-linecap="round" marker-end="url(#ratchess-head)"/>' +
-        '<text font-family="-apple-system,sans-serif" font-weight="700" font-size="0.42" fill="#fbbf24" ' +
-        'text-anchor="middle" dominant-baseline="middle" style="paint-order:stroke;stroke:#000;stroke-width:0.08"/>';
+        '<defs><marker id="ratchess-head" markerWidth="4" markerHeight="4" refX="2.4" refY="2" orient="auto">' +
+        '<path d="M0,0 L4,2 L0,4 Z" fill="#1a1a1a" opacity="0.85"/></marker></defs>' +
+        '<line stroke="#1a1a1a" stroke-opacity="0.55" stroke-width="0.14" stroke-linecap="round" marker-end="url(#ratchess-head)"/>' +
+        '<text font-family="-apple-system,sans-serif" font-weight="600" font-size="0.26" fill="#fff" ' +
+        'text-anchor="middle" dominant-baseline="middle" style="paint-order:stroke;stroke:#000;stroke-width:0.05;opacity:0.75"/>';
       b.appendChild(svg);
     }
     const flipped = mySide() === 'b';
@@ -119,12 +119,16 @@
       return [x + 0.5, y + 0.5];
     };
     const [x1, y1] = sq(uci.slice(0, 2)), [x2, y2] = sq(uci.slice(2, 4));
+    // trim so arrow tip lands inside the target square, not on the piece edge
+    const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+    const sx = x1 + dx / len * 0.18, sy = y1 + dy / len * 0.18;
+    const ex = x2 - dx / len * 0.30, ey = y2 - dy / len * 0.30;
     const line = svg.querySelector('line');
-    line.setAttribute('x1', x1); line.setAttribute('y1', y1);
-    line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+    line.setAttribute('x1', sx.toFixed(3)); line.setAttribute('y1', sy.toFixed(3));
+    line.setAttribute('x2', ex.toFixed(3)); line.setAttribute('y2', ey.toFixed(3));
     const text = svg.querySelector('text');
-    text.setAttribute('x', (x1 + x2) / 2);
-    text.setAttribute('y', (y1 + y2) / 2 - 0.5);
+    text.setAttribute('x', ((sx + ex) / 2).toFixed(3));
+    text.setAttribute('y', ((sy + ey) / 2 - 0.34).toFixed(3));
     text.textContent = label || '';
   }
 
@@ -206,22 +210,23 @@
   const ui = document.createElement('div');
   ui.id = 'ratchess-ui';
   ui.style.cssText =
-    'position:fixed;right:8px;bottom:12px;z-index:2147483647;background:#18181b;color:#e4e4e7;' +
-    'font:12px/1.3 -apple-system,sans-serif;padding:8px 10px;border-radius:10px;border:1px solid #3f3f46;' +
-    'display:flex;flex-direction:column;gap:6px;min-width:150px;box-shadow:0 4px 16px #000a;';
+    'position:fixed;right:6px;bottom:10px;z-index:2147483647;background:rgba(24,24,27,.62);color:#d4d4d8;' +
+    'font:10px/1.25 -apple-system,sans-serif;padding:5px 7px;border-radius:8px;border:1px solid rgba(63,63,70,.6);' +
+    'display:flex;flex-direction:column;gap:4px;min-width:118px;box-shadow:0 2px 8px rgba(0,0,0,.35);' +
+    'backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:.82;';
   ui.innerHTML =
-    '<div id="rc-head" style="display:flex;justify-content:space-between;align-items:center;font-weight:600;color:#34d399;gap:8px">' +
-      '<span>♟ ratchess</span>' +
-      '<span id="rc-chance" style="color:#fbbf24;font-weight:700">—</span>' +
-      '<button id="rc-min" style="all:unset;cursor:pointer;padding:0 4px;color:#a1a1aa;font-size:14px">–</button>' +
+    '<div id="rc-head" style="display:flex;justify-content:space-between;align-items:center;gap:6px">' +
+      '<span style="font-weight:600;color:#34d399;letter-spacing:.2px">♟ ratchess</span>' +
+      '<span id="rc-chance" style="color:#fbbf24;font-weight:500;font-size:10px">—</span>' +
+      '<button id="rc-min" style="all:unset;cursor:pointer;padding:0 2px;color:#8a8a93;font-size:11px;line-height:1">–</button>' +
     '</div>' +
-    '<div id="rc-body" style="display:flex;flex-direction:column;gap:6px">' +
-      '<label style="display:flex;justify-content:space-between;gap:8px">Arrow <input id="rc-arrow" type="checkbox"></label>' +
-      '<label style="display:flex;justify-content:space-between;gap:8px">Auto <input id="rc-auto" type="checkbox"></label>' +
-      '<label style="display:flex;justify-content:space-between;gap:8px">Delay <input id="rc-delay" type="number" step="0.2" min="0" max="10" style="width:52px"></label>' +
-      '<label style="display:flex;justify-content:space-between;gap:8px">Depth <input id="rc-depth" type="number" step="1" min="1" max="30" style="width:52px"></label>' +
-      '<label style="display:flex;justify-content:space-between;gap:8px">Skill <input id="rc-skill" type="number" step="1" min="0" max="20" style="width:52px"></label>' +
-      '<div id="rc-status" style="color:#a1a1aa">idle</div>' +
+    '<div id="rc-body" style="display:flex;flex-direction:column;gap:3px">' +
+      '<label style="display:flex;justify-content:space-between;align-items:center;gap:6px">Arrow <input id="rc-arrow" type="checkbox" style="width:12px;height:12px;margin:0"></label>' +
+      '<label style="display:flex;justify-content:space-between;align-items:center;gap:6px">Auto <input id="rc-auto" type="checkbox" style="width:12px;height:12px;margin:0"></label>' +
+      '<label style="display:flex;justify-content:space-between;align-items:center;gap:6px">Delay <input id="rc-delay" type="number" step="0.2" min="0" max="10" style="width:38px;font:10px inherit;background:rgba(0,0,0,.35);border:1px solid rgba(82,82,91,.7);border-radius:4px;color:#d4d4d8;padding:1px 3px"></label>' +
+      '<label style="display:flex;justify-content:space-between;align-items:center;gap:6px">Depth <input id="rc-depth" type="number" step="1" min="1" max="30" style="width:38px;font:10px inherit;background:rgba(0,0,0,.35);border:1px solid rgba(82,82,91,.7);border-radius:4px;color:#d4d4d8;padding:1px 3px"></label>' +
+      '<label style="display:flex;justify-content:space-between;align-items:center;gap:6px">Skill <input id="rc-skill" type="number" step="1" min="0" max="20" style="width:38px;font:10px inherit;background:rgba(0,0,0,.35);border:1px solid rgba(82,82,91,.7);border-radius:4px;color:#d4d4d8;padding:1px 3px"></label>' +
+      '<div id="rc-status" style="color:#8a8a93;font-size:9px">idle</div>' +
     '</div>';
 
   const $ = (id) => ui.querySelector('#' + id);
